@@ -8,6 +8,7 @@
    conv
    stats
    cluster
+   linalg
    numba
    typing
    testing
