@@ -74,15 +74,15 @@ def test_matmul_errors(x: object, y: object, err: type[Exception], match: str) -
         matmul(x, y)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("y_format", ["dense", "csr"])
-def test_matmul_thread_count(y_format: Literal["dense", "csr"]) -> None:
+@pytest.mark.parametrize("y_format", ["dense", "dense-F", "csr"])
+def test_matmul_thread_count(y_format: Literal["dense", "dense-F", "csr"]) -> None:
     """Results must not depend on how rows are split across threads."""
     if (n_threads := numba.get_num_threads()) < 2:
         pytest.skip("needs at least 2 threads")
     rng = np.random.default_rng(0)
     x = random_mat((2_000, 500), density=0.05, dtype=np.float32, rng=rng)
     y = random_mat((500, 50), density=0.3, dtype=np.float32, rng=rng)
-    y_in = y if y_format == "csr" else y.toarray()
+    y_in = y if y_format == "csr" else y.toarray(order="F" if y_format == "dense-F" else "C")
 
     numba.set_num_threads(1)
     try:
@@ -95,14 +95,14 @@ def test_matmul_thread_count(y_format: Literal["dense", "csr"]) -> None:
 
 
 @pytest.mark.benchmark
-@pytest.mark.parametrize("y_format", ["dense", "csr"])
-def test_matmul_benchmark(benchmark: BenchmarkFixture, y_format: Literal["dense", "csr"]) -> None:
+@pytest.mark.parametrize("y_format", ["dense", "dense-F", "csr"])
+def test_matmul_benchmark(benchmark: BenchmarkFixture, y_format: Literal["dense", "dense-F", "csr"]) -> None:
     # a kNN weight matrix with 30 neighbors per row, as used to impute or smooth over neighbors
     n, k = 10_000, 30
     rng = np.random.default_rng(0)
     x = sps.csr_array((rng.random(n * k, dtype=np.float32), rng.integers(0, n, n * k), np.arange(0, n * k + 1, k)), shape=(n, n))
     y_csr = random_mat((n, 100), density=0.1, dtype=np.float32, rng=rng)
-    y = y_csr if y_format == "csr" else y_csr.toarray()
+    y = y_csr if y_format == "csr" else y_csr.toarray(order="F" if y_format == "dense-F" else "C")
     matmul(x, y)  # warmup: numba compile
 
     @benchmark

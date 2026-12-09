@@ -66,7 +66,7 @@ def matmul(x: types.CSBase, y: NDArray[Any] | types.CSBase, /) -> NDArray[Any]:
 
     out = np.zeros((x.shape[0], y.shape[1]), dtype=np.result_type(x.dtype, y.dtype))
     if isinstance(y, np.ndarray):
-        matmul_csr_dense(x, y, out)
+        matmul_csr_dense(x, np.ascontiguousarray(y), out)  # the kernel reads rows of `y`
     else:
         matmul_csr_csr(x, y, out)
     return out
