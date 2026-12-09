@@ -7,6 +7,8 @@
    fast-array-utils <self>
    conv
    stats
+   cluster
+   linalg
    numba
    typing
    testing

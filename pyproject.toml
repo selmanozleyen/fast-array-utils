@@ -31,7 +31,7 @@ optional-dependencies.sparse = [ "scipy>=1.15" ]
 optional-dependencies.testing = [ "packaging" ]
 urls."Issue Tracker" = "https://github.com/scverse/fast-array-utils/issues"
 urls."Source Code" = "https://github.com/scverse/fast-array-utils"
-urls.Documentation = "https://icb-fast-array-utils.readthedocs-hosted.com/"
+urls.Documentation = "https://fast-array-utils.scverse.org/"
 entry-points.pytest11.fast_array_utils = "testing.fast_array_utils.pytest"
 
 [dependency-groups]
@@ -46,8 +46,8 @@ test = [
   { include-group = "test-min" },
 ]
 doc = [
-  "furo>=2024.8.6",
   "pytest>=8.4",
+  "scverse-doc[full]>=0.5.1",
   "sphinx>=9.0.1",
   "sphinx-autofixture>=0.4.1",
 ]
@@ -64,7 +64,8 @@ typecheck = [
   "cupy-stubs",
   "mypy",
   "scipy-stubs",
-  "sphinx",
+  "scverse-doc",
+  "types-pyyaml",
 ]
 
 [tool.hatch]
@@ -77,7 +78,7 @@ metadata.hooks.fancy-pypi-readme.fragments = [
 ]
 build.targets.wheel.packages = [ "src/fast_array_utils", "src/testing" ]
 envs.default.installer = "uv"
-envs.docs.scripts.build = "sphinx-build -M html docs docs/_build"
+envs.docs.scripts.build = "sphinx-build -M html docs docs/_build -W"
 envs.docs.scripts.clean = "git clean -fdX docs"
 envs.docs.scripts.open = "python -m webbrowser -t docs/_build/html/index.html"
 envs.docs.dependency-groups = [ "doc" ]
@@ -91,6 +92,10 @@ envs.hatch-check-types.scripts.check = [ "mypy" ]
 envs.hatch-check-types.dependency-groups = [ "typecheck", "test" ]
 envs.hatch-test.extra-dependencies = [ "ipycytoscape", "ipykernel" ]
 envs.hatch-test.env-vars.CODSPEED_PROFILE_FOLDER = "test-data/codspeed"
+# TODO: remove this once h5py has cp315 wheels on PyPI
+# h5py 3.16.0 abi3 wheels (only linux x86_64), PyPI for everything else
+envs.hatch-test.env-vars.UV_INDEX = "https://scverse.org/h5py-abi3-index/simple/"
+envs.hatch-test.env-vars.UV_INDEX_STRATEGY = "unsafe-best-match"
 envs.hatch-test.matrix = [
   { python = [ "3.15", "3.13" ], extras = [ "full", "min" ] },
   { python = [ "3.13" ], extras = [ "full" ], resolution = [ "lowest" ] },
@@ -103,13 +108,6 @@ envs.hatch-test.overrides.matrix.resolution.pre-install-commands = [
 ]
 envs.hatch-test.overrides.matrix.resolution.env-vars = [
   { key = "UV_CONSTRAINT", value = "ci/min-constraints.txt", if = [ "lowest" ] },
-]
-# TODO: remove once h5py ships cp315 wheels: https://github.com/h5py/h5py/issues/2972
-envs.hatch-test.overrides.matrix.python.env-vars = [
-  { key = "UV_FIND_LINKS", value = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple/h5py/", if = [
-    "3.15"
-  ] },
-  { key = "UV_CONSTRAINT", value = "ci/h5py-nightly.txt", if = [ "3.15" ] },
 ]
 envs.hatch-test.default-args = []
 envs.hatch-test.dependency-groups = [ "test-min" ]
@@ -137,8 +135,8 @@ lint.ignore = [
   "S101",    # asserts are fine
   "TID252",  # relative imports are fine
 ]
-# No __init__.py in scripts and docs
-lint.per-file-ignores."ci/**/*.py" = [ "INP001" ]
+# No __init__.py in scripts and docs, scripts may print
+lint.per-file-ignores."ci/**/*.py" = [ "INP001", "T201" ]
 lint.per-file-ignores."docs/**/*.py" = [ "INP001" ]
 # Shadows builtins like `sum`
 lint.per-file-ignores."src/**/stats/*.py" = [ "A001", "A004" ]
@@ -154,6 +152,12 @@ lint.per-file-ignores."typings/**/*.pyi" = [ "A002", "F403", "F405", "N801" ]
 lint.allowed-confusables = [ "×", "’" ]
 lint.flake8-bugbear.extend-immutable-calls = [ "testing.fast_array_utils.Flags" ]
 lint.flake8-copyright.notice-rgx = "SPDX-License-Identifier: MPL-2\\.0"
+lint.flake8-tidy-imports.banned-api."typing.Any".msg = """\
+  Use a precise type (e.g. `object`, `np.generic`, or a bare generic with a default)\
+  """
+lint.flake8-tidy-imports.banned-api."typing_extensions.Any".msg = """\
+  Use a precise type (e.g. `object`, `np.generic`, or a bare generic with a default)\
+  """
 lint.flake8-type-checking.exempt-modules = []
 lint.flake8-type-checking.strict = true
 lint.isort.known-first-party = [ "fast_array_utils" ]
@@ -186,8 +190,10 @@ addopts = [
 doctest_subpackage_requires = [
   "src/fast_array_utils/conv/scipy/* = scipy",
   "src/fast_array_utils/conv/scipy/_to_dense.py = numba",
+  "src/fast_array_utils/linalg/* = numba;scipy",
   "src/fast_array_utils/numba/* = numba",
   "src/fast_array_utils/stats/* = numba",
+  "src/fast_array_utils/cluster/* = numba",
   "src/fast_array_utils/_plugins/dask.py = dask",
   "src/fast_array_utils/_plugins/numba_sparse.py = numba;scipy",
 ]
@@ -198,7 +204,8 @@ strict = true
 testpaths = [ "./tests", "fast_array_utils" ]
 
 [tool.coverage]
-run.omit = [ "src/testing/*", "tests/*" ]
+# *.pyx: Cython limited-API (abi3) tracebacks run real frames named `h5py/….pyx` relative to cwd
+run.omit = [ "*.pyx", "src/testing/*", "tests/*" ]
 run.data_file = "test-data/.coverage"
 report.exclude_also = [ "@(numba[.])?njit", "[.]{3}", "if TYPE_CHECKING:" ]
 html.directory = "test-data/htmlcov"

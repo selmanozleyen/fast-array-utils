@@ -3,8 +3,8 @@
 .. |pypi| image:: https://img.shields.io/pypi/v/fast-array-utils
    :target: https://pypi.org/project/fast-array-utils/
 
-.. |docs| image:: https://app.readthedocs.com/projects/icb-fast-array-utils/badge/
-   :target: https://icb-fast-array-utils.readthedocs-hosted.com/
+.. |docs| image:: https://app.readthedocs.org/projects/fast-array-utils/badge/
+   :target: https://fast-array-utils.scverse.org/
 
 .. |ci| image:: https://github.com/scverse/fast-array-utils/actions/workflows/ci.yml/badge.svg
    :target: https://github.com/scverse/fast-array-utils/actions/workflows/ci.yml
@@ -55,10 +55,29 @@ All of them support an `axis` and `dtype` parameter:
    mean = stats.mean(arr_2d)
    row_means, row_vars = stats.mean_var(arr_2d, axis=1)
 
+Use ``fast_array_utils.cluster.kmeans`` for k-means whose labels don’t depend on the thread count:
+
+.. code:: python
+
+   import numpy as np
+   from fast_array_utils.cluster import kmeans
+
+   res = kmeans(arr_2d, 10, rng=np.random.default_rng(0))
+   res.labels, res.centers, res.inertia, res.n_iter
+
+Use ``fast_array_utils.linalg.matmul_dense_out`` to multiply a sparse matrix with a dense or sparse matrix in parallel into a dense result,
+e.g. to sum each cell’s neighbors weighted by a kNN graph:
+
+.. code:: python
+
+   from fast_array_utils.linalg import matmul_dense_out
+
+   dense_product = matmul_dense_out(sparse_weights, y)
+
 installation
 ------------
 
-To use ``fast_array_utils.stats`` or ``fast_array_utils.conv``:
+To use ``fast_array_utils.stats``, ``fast_array_utils.linalg``, or ``fast_array_utils.conv``:
 
 .. code:: bash
 
