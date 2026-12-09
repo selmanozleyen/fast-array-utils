@@ -65,14 +65,14 @@ Use ``fast_array_utils.cluster.kmeans`` for k-means whose labels don’t depend 
    res = kmeans(arr_2d, 10, rng=np.random.default_rng(0))
    res.labels, res.centers, res.inertia, res.n_iter
 
-Use ``fast_array_utils.linalg.matmul`` to multiply a CSR matrix with a dense or sparse matrix in parallel,
+Use ``fast_array_utils.linalg.matmul_dense_out`` to multiply a sparse matrix with a dense or sparse matrix in parallel into a dense result,
 e.g. to sum each cell’s neighbors weighted by a kNN graph:
 
 .. code:: python
 
-   from fast_array_utils.linalg import matmul
+   from fast_array_utils.linalg import matmul_dense_out
 
-   dense_product = matmul(csr_weights, dense_or_csr_arr)
+   dense_product = matmul_dense_out(sparse_weights, y)
 
 installation
 ------------

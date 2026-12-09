@@ -14,13 +14,14 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
-__all__ = ["matmul"]
+__all__ = ["matmul_dense_out"]
 
 
-def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray[np.number]:
-    """Multiply a CSR matrix with a dense or sparse matrix into a dense result, in parallel over the rows of ``x``.
+def matmul_dense_out(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray[np.number]:
+    """Multiply a sparse matrix with a dense or sparse matrix into a dense result, in parallel over the rows of ``x``.
 
-    Equivalent to ``x @ y`` (densified), which :mod:`scipy.sparse` computes on a single thread.
+    Equivalent to ``x @ y`` densified, which :mod:`scipy.sparse` computes on a single thread
+    and returns as a sparse matrix if ``y`` is sparse.
     A typical ``x`` is a k-nearest-neighbors weight matrix, making the result a weighted sum
     of each row’s neighbors in ``y``.
     The result doesn’t depend on the number of threads.
@@ -28,7 +29,8 @@ def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray
     Parameters
     ----------
     x
-        CSR array or matrix of shape ``(n, m)``.
+        CSR/CSC array or matrix of shape ``(n, m)``.
+        A CSC ``x`` is converted to CSR first.
     y
         :class:`numpy.ndarray` or CSR/CSC array or matrix of shape ``(m, k)``.
         A CSC ``y`` is converted to CSR first.
@@ -43,7 +45,7 @@ def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray
     >>> import scipy.sparse as sps
     >>> x = sps.csr_array([[0.5, 0.5, 0], [0, 0, 0]])
     >>> y = np.array([[1, 2], [3, 4], [5, 6]])
-    >>> matmul(x, y)
+    >>> matmul_dense_out(x, y)
     array([[2., 3.],
            [0., 0.]])
 
@@ -51,8 +53,8 @@ def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray
     --------
     :data:`numpy.matmul`
     """
-    if not (isinstance(x, types.CSBase) and x.format == "csr"):
-        msg = f"`x` must be a CSR array or matrix, got {type(x).__name__}."
+    if not isinstance(x, types.CSBase):
+        msg = f"`x` must be a CSR/CSC array or matrix, got {type(x).__name__}."
         raise TypeError(msg)
     if not isinstance(y, np.ndarray | types.CSBase):
         msg = f"`y` must be a numpy array or a CSR/CSC array or matrix, got {type(y).__name__}."
@@ -63,6 +65,7 @@ def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray
 
     from ._matmul import matmul_csr_csr, matmul_csr_dense
 
+    x = x.tocsr()
     out = np.zeros((x.shape[0], y.shape[1]), dtype=np.result_type(x.dtype, y.dtype))
     if isinstance(y, np.ndarray):
         matmul_csr_dense(x, np.ascontiguousarray(y), out)  # the kernel reads rows of `y`

@@ -8,7 +8,7 @@ import pytest
 import scipy.sparse as sps
 
 from fast_array_utils.conv import to_dense
-from fast_array_utils.linalg import matmul
+from fast_array_utils.linalg import matmul_dense_out
 from testing.fast_array_utils import Flags, random_mat
 
 
@@ -35,7 +35,7 @@ def random_exact(rng: np.random.Generator, shape: tuple[int, int], dtype: type[n
 
 
 @pytest.mark.array_type(skip=Flags.Dask | Flags.Disk | Flags.Gpu)
-@pytest.mark.parametrize("x_cls", [sps.csr_array, sps.csr_matrix])
+@pytest.mark.parametrize("x_cls", [sps.csr_array, sps.csr_matrix, sps.csc_array, sps.csc_matrix])
 @pytest.mark.parametrize(
     ("dtype_x", "dtype_y"),
     [(np.float32, np.float32), (np.float64, np.float64), (np.int64, np.int64), (np.float32, np.float64)],
@@ -43,7 +43,7 @@ def random_exact(rng: np.random.Generator, shape: tuple[int, int], dtype: type[n
 )
 def test_matmul(
     array_type: ArrayType[CpuArray, None],
-    x_cls: type[types.csr_array | types.csr_matrix],
+    x_cls: type[types.CSBase],
     dtype_x: type[np.number],
     dtype_y: type[np.number],
 ) -> None:
@@ -52,13 +52,12 @@ def test_matmul(
     x_np[[0, -1]] = 0  # empty rows
     x = x_cls(x_np)
     y = array_type(random_exact(rng, (20, 10), dtype_y), dtype=dtype_y)
-    np.testing.assert_array_equal(matmul(x, y), to_dense(x @ y), strict=True)  # type: ignore[operator]
+    np.testing.assert_array_equal(matmul_dense_out(x, y), to_dense(x @ y), strict=True)  # type: ignore[operator]
 
 
 @pytest.mark.parametrize(
     ("x", "y", "err", "match"),
     [
-        pytest.param(sps.csc_array(np.eye(3)), np.eye(3), TypeError, r"`x` must be", id="x-csc"),
         pytest.param(np.eye(3), np.eye(3), TypeError, r"`x` must be", id="x-dense"),
         pytest.param(sps.csr_array(np.eye(3)), sps.coo_array(np.eye(3)), TypeError, r"`y` must be", id="y-coo"),
         pytest.param(sps.csr_array(np.eye(3)), np.eye(4), ValueError, r"not aligned", id="shape"),
@@ -67,7 +66,7 @@ def test_matmul(
 )
 def test_matmul_errors(x: object, y: object, err: type[Exception], match: str) -> None:
     with pytest.raises(err, match=match):
-        matmul(x, y)  # type: ignore[arg-type]
+        matmul_dense_out(x, y)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("y_format", ["dense", "dense-F", "csr"])
@@ -82,11 +81,11 @@ def test_matmul_thread_count(y_format: Literal["dense", "dense-F", "csr"]) -> No
 
     numba.set_num_threads(1)
     try:
-        serial = matmul(x, y_in)
+        serial = matmul_dense_out(x, y_in)
     finally:
         numba.set_num_threads(n_threads)
 
-    np.testing.assert_array_equal(matmul(x, y_in), serial, strict=True)
+    np.testing.assert_array_equal(matmul_dense_out(x, y_in), serial, strict=True)
     np.testing.assert_allclose(serial, to_dense(x @ y), rtol=1e-5)  # type: ignore[arg-type]
 
 
@@ -99,8 +98,8 @@ def test_matmul_benchmark(benchmark: BenchmarkFixture, y_format: Literal["dense"
     x = sps.csr_array((rng.random(n * k, dtype=np.float32), rng.integers(0, n, n * k), np.arange(0, n * k + 1, k)), shape=(n, n))
     y_csr = random_mat((n, 100), density=0.1, dtype=np.float32, rng=rng)
     y = y_csr if y_format == "csr" else y_csr.toarray(order="F" if y_format == "dense-F" else "C")
-    matmul(x, y)  # warmup: numba compile
+    matmul_dense_out(x, y)  # warmup: numba compile
 
     @benchmark
     def call() -> None:
-        matmul(x, y)
+        matmul_dense_out(x, y)
