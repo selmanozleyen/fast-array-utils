@@ -11,16 +11,14 @@ from .. import types
 
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from numpy.typing import NDArray
 
 
 __all__ = ["matmul"]
 
 
-def matmul(x: types.CSBase, y: NDArray[Any] | types.CSBase, /) -> NDArray[Any]:
-    """Multiply a CSR matrix with a dense or CSR matrix into a dense result, in parallel over the rows of ``x``.
+def matmul(x: types.CSBase, y: NDArray[np.generic] | types.CSBase, /) -> NDArray[np.number]:
+    """Multiply a CSR matrix with a dense or sparse matrix into a dense result, in parallel over the rows of ``x``.
 
     Equivalent to ``x @ y`` (densified), which :mod:`scipy.sparse` computes on a single thread.
     A typical ``x`` is a k-nearest-neighbors weight matrix, making the result a weighted sum
@@ -32,7 +30,8 @@ def matmul(x: types.CSBase, y: NDArray[Any] | types.CSBase, /) -> NDArray[Any]:
     x
         CSR array or matrix of shape ``(n, m)``.
     y
-        :class:`numpy.ndarray` or CSR array or matrix of shape ``(m, k)``.
+        :class:`numpy.ndarray` or CSR/CSC array or matrix of shape ``(m, k)``.
+        A CSC ``y`` is converted to CSR first.
 
     Returns
     -------
@@ -55,8 +54,8 @@ def matmul(x: types.CSBase, y: NDArray[Any] | types.CSBase, /) -> NDArray[Any]:
     if not (isinstance(x, types.CSBase) and x.format == "csr"):
         msg = f"`x` must be a CSR array or matrix, got {type(x).__name__}."
         raise TypeError(msg)
-    if not (isinstance(y, np.ndarray) or (isinstance(y, types.CSBase) and y.format == "csr")):
-        msg = f"`y` must be a numpy array or a CSR array or matrix, got {type(y).__name__}."
+    if not isinstance(y, np.ndarray | types.CSBase):
+        msg = f"`y` must be a numpy array or a CSR/CSC array or matrix, got {type(y).__name__}."
         raise TypeError(msg)
     if (x.ndim, y.ndim) != (2, 2) or x.shape[1] != y.shape[0]:
         msg = f"Shapes {x.shape} and {y.shape} are not aligned for a 2D matrix product."
@@ -68,5 +67,5 @@ def matmul(x: types.CSBase, y: NDArray[Any] | types.CSBase, /) -> NDArray[Any]:
     if isinstance(y, np.ndarray):
         matmul_csr_dense(x, np.ascontiguousarray(y), out)  # the kernel reads rows of `y`
     else:
-        matmul_csr_csr(x, y, out)
+        matmul_csr_csr(x, y.tocsr(), out)
     return out

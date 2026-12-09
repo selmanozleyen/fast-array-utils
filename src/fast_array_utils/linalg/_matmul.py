@@ -9,8 +9,7 @@ from ..numba import njit
 
 
 if TYPE_CHECKING:
-    from typing import Any
-
+    import numpy as np
     from numpy.typing import NDArray
 
     from .. import types
@@ -23,7 +22,7 @@ __all__ = ["matmul_csr_csr", "matmul_csr_dense"]
 
 
 @njit
-def matmul_csr_dense(x: types.CSBase, y: NDArray[Any], out: NDArray[Any]) -> None:
+def matmul_csr_dense(x: types.CSBase, y: NDArray[np.generic], out: NDArray[np.number]) -> None:
     for i in numba.prange(out.shape[0]):
         for p in range(x.indptr[i], x.indptr[i + 1]):
             w, row = x.data[p], x.indices[p]
@@ -32,7 +31,7 @@ def matmul_csr_dense(x: types.CSBase, y: NDArray[Any], out: NDArray[Any]) -> Non
 
 
 @njit
-def matmul_csr_csr(x: types.CSBase, y: types.CSBase, out: NDArray[Any]) -> None:
+def matmul_csr_csr(x: types.CSBase, y: types.CSBase, out: NDArray[np.number]) -> None:
     for i in numba.prange(out.shape[0]):
         for p in range(x.indptr[i], x.indptr[i + 1]):
             w, row = x.data[p], x.indices[p]

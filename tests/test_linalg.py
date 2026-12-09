@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 import scipy.sparse as sps
 
-from fast_array_utils import types
 from fast_array_utils.conv import to_dense
 from fast_array_utils.linalg import matmul
 from testing.fast_array_utils import Flags, random_mat
@@ -19,16 +18,17 @@ import numba
 
 
 if TYPE_CHECKING:
-    from typing import Any, Literal
+    from typing import Literal
 
     from numpy.typing import NDArray
     from pytest_codspeed import BenchmarkFixture
 
+    from fast_array_utils import types
     from fast_array_utils.typing import CpuArray
     from testing.fast_array_utils import ArrayType
 
 
-def random_exact(rng: np.random.Generator, shape: tuple[int, int], dtype: type[np.number[Any]]) -> NDArray[np.number[Any]]:
+def random_exact(rng: np.random.Generator, shape: tuple[int, int], dtype: type[np.number]) -> NDArray[np.number]:
     """Sparse-ish values in {-1.5, -1, …, 1.5}, so float sums are exact in any order."""
     arr = rng.integers(-3, 4, shape) * (rng.random(shape) < 0.3)
     return (arr / 2 if np.dtype(dtype).kind == "f" else arr).astype(dtype)
@@ -44,20 +44,15 @@ def random_exact(rng: np.random.Generator, shape: tuple[int, int], dtype: type[n
 def test_matmul(
     array_type: ArrayType[CpuArray, None],
     x_cls: type[types.csr_array | types.csr_matrix],
-    dtype_x: type[np.number[Any]],
-    dtype_y: type[np.number[Any]],
+    dtype_x: type[np.number],
+    dtype_y: type[np.number],
 ) -> None:
     rng = np.random.default_rng(0)
     x_np = random_exact(rng, (30, 20), dtype_x)
     x_np[[0, -1]] = 0  # empty rows
     x = x_cls(x_np)
     y = array_type(random_exact(rng, (20, 10), dtype_y), dtype=dtype_y)
-    if isinstance(y, types.CSBase) and y.format == "csc":
-        with pytest.raises(TypeError, match=r"`y` must be"):
-            matmul(x, y)
-        return
-
-    np.testing.assert_array_equal(matmul(x, y), to_dense(x @ y), strict=True)
+    np.testing.assert_array_equal(matmul(x, y), to_dense(x @ y), strict=True)  # type: ignore[operator]
 
 
 @pytest.mark.parametrize(
@@ -65,6 +60,7 @@ def test_matmul(
     [
         pytest.param(sps.csc_array(np.eye(3)), np.eye(3), TypeError, r"`x` must be", id="x-csc"),
         pytest.param(np.eye(3), np.eye(3), TypeError, r"`x` must be", id="x-dense"),
+        pytest.param(sps.csr_array(np.eye(3)), sps.coo_array(np.eye(3)), TypeError, r"`y` must be", id="y-coo"),
         pytest.param(sps.csr_array(np.eye(3)), np.eye(4), ValueError, r"not aligned", id="shape"),
         pytest.param(sps.csr_array(np.eye(3)), np.ones(3), ValueError, r"not aligned", id="y-1d"),
     ],
@@ -91,7 +87,7 @@ def test_matmul_thread_count(y_format: Literal["dense", "dense-F", "csr"]) -> No
         numba.set_num_threads(n_threads)
 
     np.testing.assert_array_equal(matmul(x, y_in), serial, strict=True)
-    np.testing.assert_allclose(serial, to_dense(x @ y), rtol=1e-5)
+    np.testing.assert_allclose(serial, to_dense(x @ y), rtol=1e-5)  # type: ignore[arg-type]
 
 
 @pytest.mark.benchmark
